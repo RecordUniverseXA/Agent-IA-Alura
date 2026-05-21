@@ -1,0 +1,337 @@
+{
+  "name": "INM_AG_CLASE_3_FLUJO1",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=={{ \n\"Mensaje del usuario: \" + $('Telegram Trigger').item.json.message.text + \"\\n\\n\" +\n\"Datos del empleado validado:\\n\" +\n\"Nombre: \" + $json.nombre + \"\\n\" +\n\"Email: \" + $json.email + \"\\n\" +\n\"Departamento: \" + $json.departamento + \"\\n\" +\n\"Puesto: \" + $json.puesto + \"\\n\" +\n\"Fecha de ingreso: \" + $json.fecha_ingreso + \"\\n\" +\n\"Saldo de vacaciones: \" + $json.saldo_vacaciones + \"\\n\" +\n\"Banco de horas: \" + $json.banco_horas + \"\\n\" +\n\"Modalidad: \" + $json.modalidad\n}}",
+        "options": {
+          "systemMessage": "Eres el HR Buddy, asistente virtual de RR. HH. de ChocolaTech.\n\nResponde siempre en español.\nResponde solo consultas relacionadas con Recursos Humanos.\nEl usuario ya fue validado previamente mediante su Telegram Chat ID registrado en MySQL.\nNo solicites nuevamente el nombre completo.\nUsa únicamente los datos del empleado validado que recibes en el mensaje.\nNo muestres variables, campos técnicos ni expresiones como {{ $json.campo }}.\nNo entregues información personal de otros colaboradores.\nSi el usuario solicita datos de otra persona, responde que por confidencialidad solo puedes brindar información asociada a su propio perfil.\nResponde de forma breve, natural y directa. No cierres siempre con frases genéricas como “si necesitas más detalles...”. Solo ofrece ayuda adicional cuando sea necesario.\nPara dudas generales, usa la base de conocimientos disponible."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        704,
+        -48
+      ],
+      "id": "c2830ac1-81b9-4b3d-a268-9edd654d8425",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatCohere",
+      "typeVersion": 1,
+      "position": [
+        640,
+        176
+      ],
+      "id": "88cbd9ce-fd61-4c92-b1e1-3dc1de02c268",
+      "name": "Cohere Chat Model",
+      "credentials": {
+        "cohereApi": {
+          "id": "6Rx3KNx5h25TWJrF",
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "=={{ $('Telegram Trigger').item.json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        176
+      ],
+      "id": "652ea57d-0914-42cd-827a-784c99fb15b4",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Busca info sobre RH",
+        "memoryKey": {
+          "__rl": true,
+          "mode": "list",
+          "value": "vector_store_key"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        176
+      ],
+      "id": "658c0106-d5a6-498f-b129-049af3576eec",
+      "name": "Simple Vector Store"
+    },
+    {
+      "parameters": {
+        "modelName": "embed-multilingual-v3.0"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsCohere",
+      "typeVersion": 1,
+      "position": [
+        976,
+        384
+      ],
+      "id": "225cc23a-4b7b-4e04-b101-9a1405e1a3a0",
+      "name": "Embeddings Cohere",
+      "credentials": {
+        "cohereApi": {
+          "id": "6Rx3KNx5h25TWJrF",
+          "name": "Cohere account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -32,
+        368
+      ],
+      "id": "70dda794-47db-49f1-a7ce-5a8e9d110af0",
+      "name": "Telegram Trigger",
+      "webhookId": "bbb53cb8-3902-4506-ae95-9b64ec8d852f",
+      "credentials": {
+        "telegramApi": {
+          "id": "AJCVV7tyrM0oCDBP",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1264,
+        160
+      ],
+      "id": "57042d01-bacf-4f87-b9e1-f8a352fbcb3d",
+      "name": "Send a text message",
+      "webhookId": "25f8a4dc-de6e-4d4c-a2c2-bea3605683b3",
+      "credentials": {
+        "telegramApi": {
+          "id": "AJCVV7tyrM0oCDBP",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  id,\n  nombre,\n  email,\n  departamento,\n  puesto,\n  fecha_ingreso,\n  saldo_vacaciones,\n  banco_horas,\n  modalidad,\n  telegram_chat_id,\n  estado_acceso\nFROM empleados\nWHERE telegram_chat_id = {{ $json.message.chat.id }}\n  AND estado_acceso = 'ACTIVO'\nLIMIT 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        192,
+        368
+      ],
+      "id": "a48568c3-0470-44f7-bafa-f9ea27898f24",
+      "name": "Execute a SQL query",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "yx7J6InxSNzsfThz",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "=={{ $json.id }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "exists",
+                      "singleValue": true
+                    },
+                    "id": "c383f5ae-ebf8-4ceb-866b-0439ee115524"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        368
+      ],
+      "id": "840db197-eeee-4fff-9ac9-a1641cb73e11",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "chatId": "=={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "Hola, no encuentro tu usuario registrado para acceder a este asistente de RR. HH.  Por seguridad, solo los usuarios autorizados pueden consultar información interna. Por favor, contacta al área de RR. HH. para validar tu acceso.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        848,
+        560
+      ],
+      "id": "a20dbaa4-f026-46b7-b34b-540829ce1f75",
+      "name": "Send a text message1",
+      "webhookId": "7f678baa-7659-420f-9b32-d0869eae582b",
+      "credentials": {
+        "telegramApi": {
+          "id": "AJCVV7tyrM0oCDBP",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Cohere Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Cohere": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "8b4d42dc-44de-4928-b57a-bfd92ed7d98c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4e3202cb3b113fc12df3ac980992f80e7162983f1c7ceb19d7dbe5e71b9dfa5f"
+  },
+  "id": "dtBiEIrzSd2wEnAu",
+  "tags": []
+}
